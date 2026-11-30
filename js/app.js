@@ -375,16 +375,21 @@ function tollsHtml(d) {
     '<tr class="tt"><td><b>Day total (per car)</b></td><td class="fv"><b>' + esc(t.total) + '</b></td></tr></table>' + (t.note ? '<div class="n muted">' + esc(t.note) + '</div>' : '') + '</details>';
 }
 function telLink(t) { return t && t !== '—' && /^[0-9-]+/.test(t) ? '<a href="tel:' + esc(t.match(/^[0-9-]+/)[0].replace(/-/g, '')) + '">' + esc(t) + '</a>' : esc(t || '—'); }
+function isBooked(o) { return !!(o && (o.booked || o.status === 'booked')); }
+function bookedBadge(o) {
+  return isBooked(o) ? '<span class="bk-done">BOOKED</span> <span class="bk-conf">Confirmed</span>' : '<span class="nb">NOT BOOKED</span>';
+}
 function hotelHtml(d) {
   const h = d.hotel;
   if (!h) return '<details class="dsec hotelblk" open><summary>🛏️ Tonight</summary><div class="n">No hotel tonight — ANA NH801 Narita 18:25 → Singapore 00:45.</div></details>';
   const nm = h.url ? '<a href="' + esc(safeUrl(h.url)) + '" target="_blank" rel="noopener">' + esc(h.name) + ' ↗</a>' : esc(h.name);
   return '<details class="dsec hotelblk" open><summary>🛏️ Tonight: ' + esc(h.area) + ' <small class="muted">(' + esc(h.nights) + ')</small></summary>' +
-    '<div class="n"><b>' + nm + '</b> <span class="nb">NOT BOOKED</span></div>' +
+    '<div class="n"><b>' + nm + '</b> ' + bookedBadge(h) + '</div>' +
     '<table class="ft hk"><tr><td>Check-in</td><td class="fv">' + esc(h.checkin) + '</td></tr><tr><td>Check-out</td><td class="fv">' + esc(h.checkout) + '</td></tr><tr><td>Latest check-in</td><td class="fv">' + esc(h.latest) + '</td></tr></table>' +
     (h.dinner && h.dinner !== '—' ? '<div class="n">🍽️ ' + esc(h.dinner) + '</div>' : '') +
     '<div class="n">🅿️ ' + esc(h.parking || '—') + '</div><div class="n">📞 ' + telLink(h.tel) + '</div>' +
-    (h.alts && h.alts.length ? '<div class="n muted small">Alternatives: ' + h.alts.map(a => esc(a.name) + ' (in ' + esc(a.checkin) + ' · out ' + esc(a.checkout) + ' · latest ' + esc(a.latest) + ')').join('; ') + ' — full list in the Stays tab.</div>' : '') + '</details>';
+    (h.notes ? '<div class="n">' + esc(h.notes) + '</div>' : '') +
+    (!isBooked(h) && h.alts && h.alts.length ? '<div class="n muted small">Alternatives: ' + h.alts.map(a => esc(a.name) + ' (in ' + esc(a.checkin) + ' · out ' + esc(a.checkout) + ' · latest ' + esc(a.latest) + ')').join('; ') + ' — full list in the Stays tab.</div>' : '') + '</details>';
 }
 function totalHtml(d) { return d.total ? '<div class="est daytotal">🧮 Day total: ' + esc(d.total) + '</div>' : ''; }
 function planNav(cur) {
@@ -404,8 +409,8 @@ function overviewHtml() {
   return tripHeader() + (tr.tolls ? '<div class="card"><b>🛣️ Tolls</b><div class="n">' + esc(tr.tolls) + '</div></div>' : '') +
     '<div class="ovw">' + S.itin.days.map((d, i) =>
       '<button type="button" class="ovd" style="--dc:' + dayColor(i + 1) + '" data-plan-day="' + (i + 1) + '"><span class="ovn">Day ' + (i + 1) + '</span> <b>' + esc(fmtD(parseJst(d.date + 'T12:00'))) + '</b> · ' + esc(d.title) +
-      '<small>🚩 ' + esc(d.start || '') + ' → 🛏️ ' + esc(d.overnight || '') + (d.tolls ? ' · 🛣️ ' + esc(d.tolls.total) : '') + (d.hotel ? ' · in ' + esc(d.hotel.checkin) + ' / latest ' + esc(d.hotel.latest) : '') + '</small></button>').join('') + '</div>' +
-    '<p class="muted small">Lodging: ' + S.itin.lodging.map(l => esc(l.name)).join(' · ') + '</p>';
+      '<small>🚩 ' + esc(d.start || '') + ' → 🛏️ ' + esc(d.overnight || '') + (d.tolls ? ' · 🛣️ ' + esc(d.tolls.total) : '') + (d.hotel ? ' · in ' + esc(d.hotel.checkin) + ' / latest ' + esc(d.hotel.latest) : '') + (isBooked(d.hotel) ? ' · BOOKED' : '') + '</small></button>').join('') + '</div>' +
+    '<p class="muted small">Lodging: ' + S.itin.lodging.map(l => esc(l.name) + ' ' + bookedBadge(l)).join(' · ') + '</p>';
 }
 function defaultPlanDay() {
   const t = now(), days = S.itin.days;
@@ -427,7 +432,7 @@ function renderPlan() {
       const cls = (n && n.next && n.next.id === it.id) ? 'next' : ((it._e || it._s) < t ? 'past' : '');
       const p = it.poi && S.byId[it.poi];
       return '<div class="it ' + cls + (it.optional ? ' opt' : '') + '" data-it="' + it.id + '"><div class="t">' + fmtT(it._s) + (it._e ? '<br><small class="muted">-' + fmtT(it._e) + '</small>' : '') + (it.approx ? '<br><small class="muted">approx</small>' : '') + '</div><div><b>' + esc(it.title) + '</b>' +
-        (it.optional ? '<span class="op">OPTIONAL</span>' : '') + (it.placeholder ? '<span class="ph">' + (it.type === 'lodging' ? 'TBD' : 'PLACEHOLDER') + '</span>' : '') + (it.confirm ? '<span class="cf">CONFIRM</span>' : '') +
+        (it.optional ? '<span class="op">OPTIONAL</span>' : '') + (it.placeholder ? '<span class="ph">' + (it.type === 'lodging' ? 'TBD' : 'PLACEHOLDER') + '</span>' : '') + (isBooked(it) ? ' <span class="bk-done">BOOKED</span> <span class="bk-conf">Confirmed</span>' : '') + (it.confirm ? '<span class="cf">CONFIRM</span>' : '') +
         (it.notes ? '<div class="n">' + esc(it.notes) + '</div>' : '') +
         (it.details && it.details.length ? '<ul class="det">' + it.details.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
         linksHtml(it.links) +
@@ -442,7 +447,7 @@ S.setPlanDay = function (n) { S.planDay = n; renderPlan(); window.scrollTo(0, 0)
 function stayCard(o) {
   const tag = o.tag ? '<span class="stag stag-' + esc(o.tag.toLowerCase().replace(/\s+/g, '-')) + '">' + esc(o.tag) + '</span>' : '';
   const name = o.url ? '<a href="' + esc(o.url) + '" target="_blank" rel="noopener">' + esc(o.en) + ' ↗</a>' : esc(o.en);
-  return '<div class="stay"><div class="stay-h"><b>' + name + '</b>' + tag + '<span class="nb">NOT BOOKED</span></div>' +
+  return '<div class="stay"><div class="stay-h"><b>' + name + '</b>' + tag + bookedBadge(o) + '</div>' +
     (o.jp ? '<div class="muted small">' + esc(o.jp) + '</div>' : '') + '<ul class="det">' +
     (o.parking ? '<li>🅿️ ' + esc(o.parking) + '</li>' : '') + (o.features ? '<li>✨ ' + esc(o.features) + '</li>' : '') +
     '<li>⏰ Check-in <b>' + esc(o.checkin || '—') + '</b> · Check-out <b>' + esc(o.checkout || '—') + '</b> · Latest check-in <b>' + esc(o.latest || '—') + '</b></li>' +
@@ -450,11 +455,16 @@ function stayCard(o) {
     (o.price ? '<li>💴 ' + esc(o.price) + '</li>' : '') + (o.opens ? '<li>📅 ' + esc(o.opens) + '</li>' : '') + '</ul></div>';
 }
 function stayArea(a, open) {
-  return '<details class="stayarea"' + (open ? ' open' : '') + '><summary>🛏️ ' + esc(a.area) + ' <small class="muted">' + esc(a.jp || '') + ' · ' + esc(a.label) + ' · ' + a.options.length + ' choices</small></summary>' +
+  const booked = isBooked(a) || (a.options || []).some(isBooked);
+  const count = booked ? (a.options.length === 1 ? 'booked' : a.options.length + ' stays') : a.options.length + ' choices';
+  return '<details class="stayarea"' + (open ? ' open' : '') + '><summary>🛏️ ' + esc(a.area) + ' <small class="muted">' + esc(a.jp || '') + ' · ' + esc(a.label) + ' · ' + count + '</small>' + (booked ? ' <span class="bk-done">BOOKED</span>' : '') + '</summary>' +
     (a.notes || []).map(n => '<div class="warnnote">⚠️ ' + esc(n) + '</div>').join('') + a.options.map(stayCard).join('') + '</details>';
 }
 function renderStays() {
   const st = S.itin.stays; if (!st) return;
+  const bookedN = (st.areas || []).filter(a => isBooked(a) || (a.options || []).some(isBooked)).length;
+  const h2 = document.querySelector('#tab-stays h2');
+  if (h2) h2.innerHTML = 'Stays <small>(shortlist · ' + (bookedN ? bookedN + ' booked' : 'nothing booked') + ')</small>';
   $('#staysList').innerHTML = '<div class="note">' + esc(st.status) + ' ' + esc(st.groupNote) + '</div>' + bookingsHtml() + st.areas.map(a => stayArea(a, true)).join('');
 }
 
